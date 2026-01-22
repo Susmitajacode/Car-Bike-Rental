@@ -1,0 +1,116 @@
+--------addvehicles---------------
+package com.rental.servlets;
+
+import com.rental.dao.VehicleDAO;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.annotation.WebServlet;
+import jakarta.servlet.http.HttpServlet;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+
+import java.io.IOException;
+
+@WebServlet("/add-vehicle")
+public class AddVehicleServlet extends HttpServlet {
+
+    private VehicleDAO vehicleDAO = new VehicleDAO();
+
+    @Override
+    protected void doPost(HttpServletRequest req, HttpServletResponse resp)
+            throws ServletException, IOException {
+
+        String name = req.getParameter("name");
+        String type = req.getParameter("type");
+        String model = req.getParameter("model");
+        String price = req.getParameter("price");
+
+        try {
+            double p = Double.parseDouble(price);
+            boolean ok = vehicleDAO.addVehicle(name, type, model, p);
+
+            if (ok) {
+                resp.sendRedirect(req.getContextPath() + "/admin-dashboard.jsp?msg=added");
+            } else {
+                resp.sendRedirect(req.getContextPath() + "/add-vehicle.jsp?error=failed");
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+            resp.sendRedirect(req.getContextPath() + "/add-vehicle.jsp?error=exception");
+        }
+    }
+}
+
+
+------booking of vehicles---------
+
+package com.rental.servlets;
+
+import com.rental.dao.BookingDAO;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.annotation.WebServlet;
+import jakarta.servlet.http.HttpServlet;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
+
+import java.io.IOException;
+import java.sql.Date;
+
+@WebServlet("/book-vehicle")
+public class BookVehicleServlet extends HttpServlet {
+
+    private BookingDAO bookingDAO = new BookingDAO();
+
+    @Override
+    protected void doPost(HttpServletRequest req, HttpServletResponse resp)
+            throws ServletException, IOException {
+
+        HttpSession session = req.getSession(false);
+
+        if (session == null || session.getAttribute("userId") == null) {
+            resp.sendRedirect(req.getContextPath() + "/login.jsp?error=login_required");
+            return;
+        }
+
+        int userId = (Integer) session.getAttribute("userId");
+        int vehicleId = Integer.parseInt(req.getParameter("vehicleId"));
+        Date start = Date.valueOf(req.getParameter("startDate"));
+        Date end = Date.valueOf(req.getParameter("endDate"));
+
+        try {
+            boolean ok = bookingDAO.createBooking(userId, vehicleId, start, end);
+            if (ok) {
+                resp.sendRedirect(req.getContextPath() + "/user-dashboard.jsp?msg=booked");
+            } else {
+                resp.sendRedirect(req.getContextPath() + "/book-vehicle.jsp?error=failed");
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+            resp.sendRedirect(req.getContextPath() + "/book-vehicle.jsp?error=exception");
+        }
+    }
+}
+
+---------bookingDAO--------
+
+package com.rental.dao;
+
+import com.rental.dbutil.DBUtil;
+import java.sql.*;
+
+public class BookingDAO {
+
+    public boolean createBooking(int userId, int vehicleId, java.sql.Date startDate, java.sql.Date endDate) throws SQLException {
+        String sql = "INSERT INTO bookings (user_id, vehicle_id, start_date, end_date, status) VALUES (?, ?, ?, ?, 'pending')";
+        try (Connection conn = DBUtil.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, userId);
+            ps.setInt(2, vehicleId);
+            ps.setDate(3, startDate);
+            ps.setDate(4, endDate);
+            return ps.executeUpdate() == 1;
+        }
+    }
+}
+
+
